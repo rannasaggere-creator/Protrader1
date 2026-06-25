@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProTrader — Trend Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E11; --panel:#12161C; --panel2:#161B22; --line:#222932;
+    --text:#C9D1D9; --muted:#6B7280; --bright:#F3F5F7;
+    --buy:#00D26A; --watch:#FFB020; --hold:#5B8DEF; --pass:#3A4350; --stop:#FF4D4F;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+  h1,h2,h3,.display{font-family:'Sora',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line);}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--buy);box-shadow:0 0 0 0 rgba(0,210,106,.6);animation:pulse 2s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,210,106,.5);}70%{box-shadow:0 0 0 8px rgba(0,210,106,0);}100%{box-shadow:0 0 0 0 rgba(0,210,106,0);}}
+  .brand h1{font-size:18px;margin:0;letter-spacing:.3px;color:var(--bright);}
+  .brand span.sub{color:var(--muted);font-size:12px;display:block;margin-top:2px;}
+
+  .modebar{display:flex;align-items:center;gap:10px;}
+  .pill{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line);cursor:pointer;background:var(--panel);color:var(--muted);}
+  .pill.active.paper{background:rgba(91,141,239,.12);color:var(--hold);border-color:var(--hold);}
+  .pill.active.live{background:rgba(255,77,79,.12);color:var(--stop);border-color:var(--stop);}
+
+  main{padding:24px 28px;display:grid;grid-template-columns:1.4fr 1fr;gap:22px;}
+  @media (max-width:980px){main{grid-template-columns:1fr;}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;}
+  .card h2{font-size:14px;color:var(--bright);margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;}
+  .card h2 .meta{color:var(--muted);font-size:11px;font-weight:500;font-family:'JetBrains Mono',monospace;}
+  button.primary{background:var(--buy);color:#06140C;border:none;border-radius:8px;padding:8px 14px;font-weight:600;font-size:12px;cursor:pointer;}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;border-bottom:1px solid var(--line);}
+  td{padding:9px 6px;border-bottom:1px solid var(--line);font-family:'JetBrains Mono',monospace;}
+  tr:hover td{background:var(--panel2);}
+  .sym{font-weight:600;color:var(--bright);font-family:'Inter',sans-serif;}
+  .badge{padding:3px 9px;border-radius:5px;font-size:10.5px;font-weight:700;letter-spacing:.03em;}
+  .badge.BUY{background:rgba(0,210,106,.14);color:var(--buy);}
+  .badge.WATCH{background:rgba(255,176,32,.14);color:var(--watch);}
+  .badge.HOLD{background:rgba(91,141,239,.14);color:var(--hold);}
+  .badge.PASS{background:rgba(58,67,80,.4);color:var(--muted);}
+  .up{color:var(--buy);} .down{color:var(--stop);}
+  .empty{color:var(--muted);font-size:13px;padding:30px 0;text-align:center;}
+
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+  .stat{background:var(--panel2);border-radius:10px;padding:10px 12px;}
+  .stat .label{font-size:10.5px;color:var(--muted);text-transform:uppercase;}
+  .stat .val{font-family:'JetBrains Mono',monospace;font-size:17px;color:var(--bright);margin-top:3px;}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;}
+  .modal-backdrop.show{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;width:380px;}
+  .modal h3{margin:0 0 8px;color:var(--bright);}
+  .modal p{color:var(--muted);font-size:13px;line-height:1.5;}
+  .modal .row{display:flex;gap:10px;margin-top:18px;}
+
+  footer{padding:18px 28px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);line-height:1.6;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>ProTrader — Trend Engine</h1>
+      <span class="sub">Trend-template momentum · ATR risk control · NSE</span>
+    </div>
+  </div>
+  <div class="modebar">
+    <div id="pillPaper" class="pill active paper">PAPER</div>
+    <div id="pillLive" class="pill">LIVE</div>
+    <button class="ghost" id="btnConnectKite">Connect Zerodha</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Scanner — Universe Signals <span class="meta" id="scanMeta">not run yet</span></h2>
+    <div style="display:flex;gap:10px;margin-bottom:14px;">
+      <button class="primary" id="btnScan">Run Scan</button>
+      <button class="ghost" id="btnBacktest">Run Backtest (750d)</button>
+    </div>
+    <div id="scanTableWrap"><div class="empty">Click "Run Scan" to pull live trend-template signals across your universe.</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Account</h2>
+    <div class="stat-row" id="acctStats">
+      <div class="stat"><div class="label">Mode</div><div class="val" id="statMode">paper</div></div>
+      <div class="stat"><div class="label">Cash</div><div class="val" id="statCash">—</div></div>
+      <div class="stat"><div class="label">Open Positions</div><div class="val" id="statPositions">—</div></div>
+    </div>
+    <h2 style="margin-top:4px;">Positions</h2>
+    <div id="positionsWrap"><div class="empty">No open positions.</div></div>
+
+    <h2 style="margin-top:18px;">Backtest Result</h2>
+    <div id="backtestWrap"><div class="empty">Run a backtest to see CAGR, drawdown, win rate.</div></div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="liveModal">
+  <div class="modal">
+    <h3>Switch to LIVE trading?</h3>
+    <p>This connects order placement to your real Zerodha account via Kite Connect.
+       Every order will still need a second explicit confirmation before it's sent.
+       Make sure you've backtested thoroughly and understand the risk settings in
+       <span class="mono">backend/config.py</span> first.</p>
+    <div class="row">
+      <button class="ghost" id="cancelLive" style="flex:1;">Cancel</button>
+      <button class="primary" id="confirmLive" style="flex:1;background:var(--stop);color:#fff;">Switch to Live</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Paper mode never touches your real account.
+  Live orders require Kite Connect login + an explicit per-order confirmation. Past backtest performance does not
+  guarantee future results — this is a rules-based filter, not financial advice, and you should size positions
+  according to your own risk tolerance. <a href="#" id="logoutLink" style="color:var(--stop);">Sign out</a>
+</footer>
+
+<script>
+const API = "";
+async function api(path, opts={}) {
+  const res = await fetch(API + path, {headers:{'Content-Type':'application/json'}, credentials:'include', ...opts});
+  if (res.status === 401) { window.location.href = '/'; throw new Error('Session expired'); }
+  if (!res.ok) { const t = await res.text(); throw new Error(t); }
+  return res.json();
+}
+(async () => {
+  const r = await fetch('/auth/check', {credentials:'include'});
+  const j = await r.json();
+  if (!j.logged_in) window.location.href = '/';
+})();
+
+function badgeRow(r) {
+  const chg = r.change_pct >= 0 ? `<span class="up">+${r.change_pct}%</span>` : `<span class="down">${r.change_pct}%</span>`;
+  return `<tr>
+    <td class="sym">${r.symbol}</td>
+    <td>${r.price}</td>
+    <td>${chg}</td>
+    <td><span class="badge ${r.signal}">${r.signal}</span></td>
+    <td>${r.rs_percentile ?? '—'}</td>
+    <td>${r.entry ?? '—'}</td>
+    <td>${r.stop ?? '—'}</td>
+  </tr>`;
+}
+
+async function runScan() {
+  document.getElementById('scanTableWrap').innerHTML = '<div class="empty">Scanning universe…</div>';
+  try {
+    const data = await api('/scan');
+    document.getElementById('scanMeta').textContent = `${data.count} symbols · ${new Date().toLocaleTimeString()}`;
+    if (!data.results.length) { document.getElementById('scanTableWrap').innerHTML = '<div class="empty">No data returned.</div>'; return; }
+    const rows = data.results.map(badgeRow).join('');
+    document.getElementById('scanTableWrap').innerHTML = `
+      <table><thead><tr>
+        <th>Symbol</th><th>Price</th><th>Chg</th><th>Signal</th><th>RS%ile</th><th>Entry</th><th>Stop</th>
+      </tr></thead><tbody>${rows}</tbody></table>`;
+  } catch(e) {
+    document.getElementById('scanTableWrap').innerHTML = `<div class="empty">Scan failed — is the backend running? (${API})<br>${e.message}</div>`;
+  }
+}
+
+async function runBacktest() {
+  document.getElementById('backtestWrap').innerHTML = '<div class="empty">Running backtest… this can take a minute for the full universe.</div>';
+  try {
+    const data = await api('/backtest', {method:'POST', body: JSON.stringify({period_days:750, capital:500000})});
+    const m = data.metrics;
+    document.getElementById('backtestWrap').innerHTML = `
+      <div class="stat-row">
+        <div class="stat"><div class="label">CAGR</div><div class="val">${m.cagr_pct}%</div></div>
+        <div class="stat"><div class="label">Max Drawdown</div><div class="val down">${m.max_drawdown_pct}%</div></div>
+        <div class="stat"><div class="label">Sharpe</div><div class="val">${m.sharpe}</div></div>
+        <div class="stat"><div class="label">Win Rate</div><div class="val">${m.win_rate_pct}%</div></div>
+        <div class="stat"><div class="label">Trades</div><div class="val">${m.total_trades}</div></div>
+        <div class="stat"><div class="label">Final Equity</div><div class="val">₹${m.final_equity.toLocaleString()}</div></div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('backtestWrap').innerHTML = `<div class="empty">Backtest failed: ${e.message}</div>`;
+  }
+}
+
+async function refreshPositions() {
+  try {
+    const data = await api('/positions');
+    document.getElementById('statMode').textContent = data.mode;
+    document.getElementById('statCash').textContent = data.cash ? '₹' + Math.round(data.cash).toLocaleString() : '—';
+    document.getElementById('statPositions').textContent = data.positions.length;
+    if (!data.positions.length) { document.getElementById('positionsWrap').innerHTML = '<div class="empty">No open positions.</div>'; return; }
+    const rows = data.positions.map(p => `<tr>
+      <td class="sym">${p.symbol}</td><td>${p.qty}</td><td>${p.entry_price ?? p.average_price ?? '—'}</td><td>${p.stop ?? '—'}</td>
+    </tr>`).join('');
+    document.getElementById('positionsWrap').innerHTML = `
+      <table><thead><tr><th>Symbol</th><th>Qty</th><th>Entry</th><th>Stop</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch(e) { /* backend not up yet — stay quiet */ }
+}
+
+document.getElementById('btnScan').onclick = runScan;
+document.getElementById('btnBacktest').onclick = runBacktest;
+
+document.getElementById('pillLive').onclick = () => document.getElementById('liveModal').classList.add('show');
+document.getElementById('cancelLive').onclick = () => document.getElementById('liveModal').classList.remove('show');
+document.getElementById('confirmLive').onclick = async () => {
+  try {
+    await api('/mode', {method:'POST', body: JSON.stringify({mode:'live'})});
+    document.getElementById('pillLive').classList.add('active','live');
+    document.getElementById('pillPaper').classList.remove('active');
+    document.getElementById('liveModal').classList.remove('show');
+    refreshPositions();
+  } catch(e) { alert('Could not switch to live: ' + e.message); document.getElementById('liveModal').classList.remove('show'); }
+};
+document.getElementById('pillPaper').onclick = async () => {
+  await api('/mode', {method:'POST', body: JSON.stringify({mode:'paper'})});
+  document.getElementById('pillPaper').classList.add('active');
+  document.getElementById('pillLive').classList.remove('active','live');
+  refreshPositions();
+};
+document.getElementById('btnConnectKite').onclick = async () => {
+  try {
+    const data = await api('/auth/kite/login-url');
+    window.open(data.login_url, '_blank');
+  } catch(e) { alert('Set KITE_API_KEY in your environment first. ' + e.message); }
+};
+
+document.getElementById('logoutLink').onclick = async (e) => {
+  e.preventDefault();
+  await fetch('/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/';
+};
+
+refreshPositions();
+setInterval(refreshPositions, 15000);
+</script>
+</body>
+</html>
